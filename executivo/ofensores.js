@@ -20,12 +20,11 @@
     const lines = ['Michel, segue o radar de Reconquista.'];
 
     if (first.current !== null && first.previous !== null) {
-      const variation = first.previous > 0 && first.delta !== 0
-        ? ' de ' + new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 1 })
-          .format(Math.abs(first.delta) / first.previous) : '';
-      const trend = first.delta === 0 ? 'estagnação' : first.delta > 0 ? 'crescimento' : 'queda';
+      const magnitude = Math.abs(first.delta);
+      const difference = magnitude === 0 ? 'mesmo volume' :
+        number(magnitude) + (magnitude === 1 ? ' promessa a ' : ' promessas a ') + (first.delta > 0 ? 'mais' : 'menos');
       lines.push('', '1º dia útil — ' + number(first.previous) + ' promessas em ' + shortDate(first.equivalent) +
-        ' contra ' + number(first.current) + ' em ' + shortDate(december.start) + ', ' + trend + variation + '.');
+        ' e ' + number(first.current) + ' em ' + shortDate(december.start) + ' (' + difference + ').');
     }
 
     function list(heading, offenders, known) {
