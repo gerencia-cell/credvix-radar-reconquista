@@ -1,0 +1,32 @@
+(function (root) {
+  'use strict';
+  const december = { label: 'Dezembro/2026', start: '2026-12-03', end: '2026-12-31', goal: 310 };
+  const november = { label: 'Novembro/2026', start: '2026-11-05', end: '2026-12-02' };
+  const holidays = new Set(['2026-11-20', '2026-12-25']);
+  const dayIn = (date, period) => date >= period.start && date <= period.end;
+  const format = date => date.split('-').reverse().join('/');
+  function businessDays(start = december.start, end = december.end) {
+    const result = [];
+    for (const day = new Date(start + 'T12:00:00Z'); day <= new Date(end + 'T12:00:00Z'); day.setUTCDate(day.getUTCDate() + 1)) {
+      const iso = day.toISOString().slice(0, 10);
+      if (![0, 6].includes(day.getUTCDay()) && !holidays.has(iso)) result.push(iso);
+    }
+    return result;
+  }
+  const currentDays = businessDays();
+  const priorDays = businessDays(november.start, november.end);
+  function comparison(records, archive, date, codes, coveredThrough) {
+    const index = currentDays.indexOf(date);
+    const equivalent = priorDays[index];
+    const count = (rows, day) => codes.reduce((sum, code) => sum + (rows?.[day]?.[code] || 0), 0);
+    const current = index >= 0 ? count(records, date) : null;
+    const previous = equivalent && archive?.coveredThrough >= equivalent ? count(archive.records, equivalent) : null;
+    const known = index >= 0 && (coveredThrough >= date || Object.keys(records?.[date] || {}).length > 0);
+    const delta = known && previous !== null ? current - previous : null;
+    const status = delta === null ? 'Sem comparação' : delta > 0 ? 'Crescimento' : delta < 0 ? 'Queda' : 'Estagnação';
+    return { current: known ? current : null, previous, delta, status, equivalent, ordinal: index + 1 };
+  }
+  const api = { december, november, dayIn, format, businessDays, comparison };
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.ReconCycle = api;
+})(typeof window === 'undefined' ? this : window);

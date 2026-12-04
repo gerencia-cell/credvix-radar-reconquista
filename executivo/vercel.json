@@ -1,0 +1,14 @@
+{
+  "version": 2,
+  "buildCommand": "node build.mjs",
+  "outputDirectory": "public",
+  "functions": { "api/sync.js": { "maxDuration": 60, "includeFiles": "api/novembro.json" } },
+  "rewrites": [
+    { "source": "/leads.html", "destination": "https://credvix-reconquista-executivo-15anos-hrvqn4gys-comercial25.vercel.app/leads.html" },
+    { "source": "/leads.js", "destination": "https://credvix-reconquista-executivo-15anos-hrvqn4gys-comercial25.vercel.app/leads.js" },
+    { "source": "/leads-seed.js", "destination": "https://credvix-reconquista-executivo-15anos-hrvqn4gys-comercial25.vercel.app/leads-seed.js" },
+    { "source": "/leads-imported-seed.js", "destination": "https://credvix-reconquista-executivo-15anos-hrvqn4gys-comercial25.vercel.app/leads-imported-seed.js" },
+    { "source": "/leads.css", "destination": "https://credvix-reconquista-executivo-15anos-hrvqn4gys-comercial25.vercel.app/leads.css" }
+  ],
+  "headers": [{ "source": "/(.*)", "headers": [{ "key": "Cache-Control", "value": "no-cache, max-age=0, must-revalidate" }] }]
+}
