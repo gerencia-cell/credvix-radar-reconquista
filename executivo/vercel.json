@@ -2,7 +2,7 @@
   "version": 2,
   "buildCommand": "node build.mjs",
   "outputDirectory": "public",
-  "functions": { "api/sync.js": { "maxDuration": 60, "includeFiles": "api/novembro.json" } },
+  "functions": { "api/sync.js": { "maxDuration": 60, "includeFiles": "api/*.json" } },
   "rewrites": [
     { "source": "/leads.html", "destination": "https://credvix-reconquista-executivo-15anos-hrvqn4gys-comercial25.vercel.app/leads.html" },
     { "source": "/leads.js", "destination": "https://credvix-reconquista-executivo-15anos-hrvqn4gys-comercial25.vercel.app/leads.js" },

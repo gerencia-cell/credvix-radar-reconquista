@@ -7,6 +7,48 @@ window.renderReconComparison = function ({ records, snapshot, date, stores, regi
   const archive = snapshot?.archive ?? window.Recon.archived();
   const read = codes => comparison(records, archive, date, codes, snapshot?.coveredThrough);
   const all = read(stores.map(store => store.code));
+  const regionCodes = name => stores.filter(store => store.region === name).map(store => store.code);
+  const firstDate = window.ReconCycle.december.start;
+  const first = codes => comparison(records, archive, firstDate, codes, snapshot?.coveredThrough);
+  const firstTotal = first(stores.map(store => store.code));
+  const visual = root.querySelector('#firstDayComparison');
+  visual.replaceChildren();
+  const element = (type, value, parent = visual) => {
+    const node = document.createElement(type);
+    if (value !== null) node.textContent = value;
+    parent.append(node);
+    return node;
+  };
+  const signed = value => value > 0 ? '+' + value : String(value);
+  element('h3', '1º dia útil · promessas do grupo');
+  const chart = element('div', null);
+  chart.className = 'cv-first-day-plot';
+  const ceiling = Math.max(1, firstTotal.previous || 0, firstTotal.current || 0);
+  for (const [day, value, current] of [[firstTotal.equivalent, firstTotal.previous, false], [firstDate, firstTotal.current, true]]) {
+    const column = element('div', null, chart);
+    element('div', format(day), column);
+    element('strong', value ?? '—', column);
+    const bar = element('div', null, column);
+    bar.className = 'cv-first-day-bar';
+    if (current) bar.dataset.current = '';
+    bar.setAttribute('aria-hidden', 'true');
+    element('span', null, bar).style.width = ((value ?? 0) / ceiling * 100) + '%';
+  }
+  const percentage = firstTotal.previous > 0 && firstTotal.delta !== null
+    ? ' (' + new Intl.NumberFormat('pt-BR', { style: 'percent', signDisplay: 'exceptZero', maximumFractionDigits: 1 }).format(firstTotal.delta / firstTotal.previous) + ')'
+    : '';
+  element('p', firstTotal.delta === null ? 'Aguardando registros para calcular a variação.'
+    : firstTotal.status + ' · ' + signed(firstTotal.delta) + ' promessas' + percentage);
+  const summaries = element('div', null);
+  summaries.className = 'cv-first-day-regions';
+  for (const region of regions) {
+    const result = first(regionCodes(region));
+    const card = element('div', null, summaries);
+    element('b', region, card);
+    element('span', (result.previous ?? '—') + ' → ' + (result.current ?? '—') + ' · ' +
+      (result.delta === null ? result.status : signed(result.delta) + ' · ' + result.status), card);
+  }
+  element('p', 'Volume registrado em todas as lojas, incluindo Glória, que segue isenta da meta.');
   const message = !all.ordinal ? 'Selecione um dia útil do ciclo atual.'
     : !all.equivalent ? 'Novembro encerrou antes desse dia útil do ciclo.'
     : all.current === null ? 'Aguardando dados do ciclo atual para a data selecionada.'
@@ -34,8 +76,9 @@ window.renderReconComparison = function ({ records, snapshot, date, stores, regi
   const storeRows = root.querySelector('#compareStores');
   regionRows.replaceChildren();
   storeRows.replaceChildren();
+  addRow(regionRows, 'Grupo · todas as lojas', stores.map(store => store.code));
   for (const region of regions) {
-    addRow(regionRows, region, stores.filter(store => store.region === region && store.code !== '57330').map(store => store.code));
+    addRow(regionRows, region, regionCodes(region));
   }
   for (const store of stores.filter(store => !selected || store.region === selected)) {
     addRow(storeRows, store.code + ' · ' + store.name, [store.code]);

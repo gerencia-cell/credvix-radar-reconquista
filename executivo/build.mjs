@@ -7,7 +7,7 @@ const origin = 'https://credvix-reconquista-executivo-15anos-hrvqn4gys-comercial
 const here = fileURLToPath(new URL('.', import.meta.url));
 const output = process.env.RECON_OUTPUT || join(here, 'public');
 const period = '03/12/2026 a 06/01/2027';
-const version = '20261204b';
+const version = '20261204c';
 const files = ['index.html', 'original.html', 'diaria.html', 'gestao.html', 'shared.js', 'enhance.js', 'projection.js', 'diaria.css'];
 const table = (name, id) => `<div class="cv-table"><table><caption>${name}</caption><thead><tr><th scope="col">${name}</th><th scope="col">Ciclo atual</th><th scope="col">Novembro</th><th scope="col">Variação</th><th scope="col">Resultado</th></tr></thead><tbody id="${id}"></tbody></table></div>`;
 const comparisonSection = `
@@ -15,6 +15,7 @@ const comparisonSection = `
   <div class="section-head"><div><h2>COMPARATIVO POR <em>DIA ÚTIL</em></h2>
   <p>Promessas do ciclo atual e de novembro na mesma posição do ciclo. O primeiro dia útil compara 03/12/2026 com 05/11/2026. Sábados, domingos e feriados nacionais ficam fora.</p></div></div>
   <div class="cv-compare-body">
+    <section class="cv-first-day" id="firstDayComparison" aria-label="Primeiro dia útil dos dois ciclos"></section>
     <label>Data do ciclo atual <input id="compareDay" type="date" min="2026-12-03" max="2027-01-06"></label>
     <label>Coordenação das lojas <select id="compareCoord"><option value="">Todas</option><option>Marielen</option><option>Daielly</option><option>Maria Fernanda</option><option>Aline Campista</option></select></label>
     <p id="comparePeriod" aria-live="polite"></p>
@@ -55,6 +56,16 @@ function executive(source) {
     .cv-table thead{background:#fff5eb}
     .cv-table [data-change=up]{color:#24704f;font-weight:700}
     .cv-table [data-change=down]{color:#a03929;font-weight:700}
+    .cv-first-day{border:1px solid #f0c7a3;border-left:5px solid #e97217;background:#fff8f1;padding:16px 18px;border-radius:10px;margin:0 0 18px}
+    .cv-first-day h3{margin:0 0 8px;font-size:17px}
+    .cv-first-day strong{font-size:21px;color:#7c370d}
+    .cv-first-day-plot{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:10px 0}
+    .cv-first-day-bar{background:#f1e5d8;border-radius:5px;height:8px;margin:4px 0 0;overflow:hidden}
+    .cv-first-day-bar span{background:#b56936;height:100%;display:block;border-radius:5px}
+    .cv-first-day-bar[data-current] span{background:#e97217}
+    .cv-first-day-regions{display:grid;grid-template-columns:repeat(auto-fit,minmax(137px,1fr));gap:8px;margin-top:12px}
+    .cv-first-day-regions div{background:#fff;border:1px solid #efddcb;border-radius:6px;padding:8px;font-size:12px}
+    .cv-first-day-regions b{display:block;margin-bottom:4px}
     </style><script>document.documentElement.classList.add('cv-cycle-loading');setTimeout(()=>document.documentElement.classList.remove('cv-cycle-loading'),4000)</script><style>`);
   source = patch(source, '<script src="/shared.js?v=20261119"></script>', `<script src="/ciclo.js?v=${version}"></script><script src="/shared.js?v=${version}"></script><script src="/comparativo.js?v=${version}"></script>`);
   source = patch(source, 'VER LANÇAMENTOS ↗</a>', 'VER LANÇAMENTOS ↗</a> <a href="#cycleCompare" class="btn">COMPARAR DIAS ÚTEIS</a>');
@@ -82,6 +93,7 @@ function render(){refreshComparison();document.documentElement.classList.remove(
   source = patch(source, "const LIVE_KEY='credvix_reconquista_official_snapshot_v1';", 'const LIVE_KEY=Recon.liveKey;');
   source = patch(source, "function composeRecords(base){", "function composeRecords(base){\n base=Object.fromEntries(Object.entries(base||{}).filter(([day])=>ReconCycle.dayIn(day,ReconCycle.december)));");
   source = patch(source, "if(liveSnapshot)el.textContent+=' · última promessa: '+(liveSnapshot.coveredThrough", "if(liveSnapshot?.liveWarning)el.textContent+=' · '+liveSnapshot.liveWarning;\n if(liveSnapshot)el.textContent+=' · última promessa: '+(liveSnapshot.coveredThrough");
+  source = patch(source, "el.style.color=failed?'#b45309':'';", "if(liveSnapshot?.confirmedExtractDays?.length)el.textContent+=' · extrator validado: '+liveSnapshot.confirmedExtractDays.map(ReconCycle.format).join(', ');\n el.style.color=failed?'#b45309':'';");
   return patch(changePeriod(source), section, comparisonSection + '\n' + section);
 }
 

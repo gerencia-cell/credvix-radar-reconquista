@@ -17,7 +17,7 @@ function asDay(value) {
 
 function snapshot(period, dateColumn, now) {
   return { cycle: { start: period.start, end: period.end }, syncedAt: now.toISOString(), records: {}, count: 0,
-    convertedPromises: 0, coveredThrough: null, source: 'Google Sheets / PROMESSAS DIÁRIAS', dateColumn,
+    convertedPromises: 0, convertedByDate: {}, coveredThrough: null, source: 'Google Sheets / PROMESSAS DIÁRIAS', dateColumn,
     criteria: 'Adesão única por ciclo, data da promessa no ciclo; inclui promessas convertidas. Elegíveis e não elegíveis.' };
 }
 
@@ -47,7 +47,10 @@ function aggregate(rows, now = new Date()) {
     const daily = target.records[day] ??= {};
     daily[code] = (daily[code] || 0) + 1;
     target.count++;
-    if (state === 'reconquista') target.convertedPromises++;
+    if (state === 'reconquista') {
+      target.convertedPromises++;
+      target.convertedByDate[day] = (target.convertedByDate[day] || 0) + 1;
+    }
     if (!target.coveredThrough || day > target.coveredThrough) target.coveredThrough = day;
   }
   return { ...current, archive };
@@ -55,7 +58,26 @@ function aggregate(rows, now = new Date()) {
 
 // Pinned to the deployment that closed November, outside the production alias.
 const archiveURL = 'https://credvix-reconquista-executivo-15anos-hrvqn4gys-comercial25.vercel.app/api/sync';
+const extractFile = path.join(__dirname, 'extrator-validado.json');
+const extract = fs.existsSync(extractFile) ? JSON.parse(fs.readFileSync(extractFile, 'utf8')) : null;
 let archiveCache, token, tokenUntil = 0, cached, inFlight, loadedAt = 0;
+
+function withValidatedExtract(live, fallback) {
+  const records = { ...live.records };
+  const convertedByDate = { ...live.convertedByDate };
+  const confirmedExtractDays = [];
+  const total = row => Object.values(row || {}).reduce((sum, n) => sum + n, 0);
+  for (const [day, values] of Object.entries(fallback?.records || {})) {
+    if (total(records[day]) >= total(values)) continue;
+    records[day] = values;
+    convertedByDate[day] = fallback.convertedByDate?.[day] || 0;
+    confirmedExtractDays.push(day);
+  }
+  return { ...live, records, convertedByDate, confirmedExtractDays,
+    count: Object.values(records).reduce((sum, row) => sum + total(row), 0),
+    convertedPromises: total(convertedByDate),
+    coveredThrough: Object.keys(records).sort().at(-1) || null };
+}
 async function archivedNovember() {
   if (archiveCache) return archiveCache;
   const archiveFile = path.join(__dirname, 'novembro.json');
@@ -108,7 +130,7 @@ async function refresh() {
   }
   if (archived.status === 'fulfilled') live.value.archive = archived.value;
   loadedAt = Date.now();
-  return cached = live.value;
+  return cached = withValidatedExtract(live.value, extract);
 }
 
 async function handler(req, res) {
@@ -134,3 +156,4 @@ async function handler(req, res) {
 
 module.exports = handler;
 module.exports.aggregate = aggregate;
+module.exports.withValidatedExtract = withValidatedExtract;
