@@ -7,7 +7,7 @@ const origin = 'https://credvix-reconquista-executivo-15anos-hrvqn4gys-comercial
 const here = fileURLToPath(new URL('.', import.meta.url));
 const output = process.env.RECON_OUTPUT || join(here, 'public');
 const period = '03/12/2026 a 06/01/2027';
-const version = '20261204d';
+const version = '20261204e';
 const files = ['index.html', 'original.html', 'diaria.html', 'gestao.html', 'shared.js', 'enhance.js', 'projection.js', 'diaria.css'];
 const table = (name, id) => `<div class="cv-table"><table><caption>${name}</caption><thead><tr><th scope="col">${name}</th><th scope="col">Ciclo atual</th><th scope="col">Novembro</th><th scope="col">Variação</th><th scope="col">Resultado</th></tr></thead><tbody id="${id}"></tbody></table></div>`;
 const comparisonSection = `
@@ -15,6 +15,7 @@ const comparisonSection = `
   <div class="section-head"><div><h2>COMPARATIVO POR <em>DIA ÚTIL</em></h2>
   <p>Promessas do ciclo atual e de novembro na mesma posição do ciclo. O primeiro dia útil compara 03/12/2026 com 05/11/2026. Sábados, domingos e feriados nacionais ficam fora.</p></div></div>
   <div class="cv-compare-body">
+    <div class="cv-share-actions"><button type="button" class="btn primary" id="copyOffendersMichel" disabled>Copiar ofensores para Michel</button></div>
     <section class="cv-first-day" id="firstDayComparison" aria-label="Primeiro dia útil dos dois ciclos"></section>
     <label>Data do ciclo atual <input id="compareDay" type="date" min="2026-12-03" max="2027-01-06"></label>
     <label>Coordenação das lojas <select id="compareCoord"><option value="">Todas</option><option>Marielen</option><option>Daielly</option><option>Maria Fernanda</option><option>Aline Campista</option></select></label>
@@ -112,11 +113,12 @@ function executive(source) {
     .cv-first-day-regions{display:grid;grid-template-columns:repeat(auto-fit,minmax(137px,1fr));gap:8px;margin-top:12px}
     .cv-first-day-regions div{background:#fff;border:1px solid #efddcb;border-radius:6px;padding:8px;font-size:12px}
     .cv-first-day-regions b{display:block;margin-bottom:4px}
+    .cv-share-actions{margin:0 0 12px}
     .cv-digital-targets{margin:16px 0;padding:14px;background:#fff8f1;border-left:4px solid #e97217;border-radius:7px}
     .cv-digital-targets h3{margin:0 0 7px}
     .cv-digital-targets ul{padding-left:20px;margin:0 0 7px}
     </style><script>document.documentElement.classList.add('cv-cycle-loading');setTimeout(()=>document.documentElement.classList.remove('cv-cycle-loading'),4000)</script><style>`);
-  source = patch(source, '<script src="/shared.js?v=20261119"></script>', `<script src="/ciclo.js?v=${version}"></script><script src="/shared.js?v=${version}"></script><script src="/comparativo.js?v=${version}"></script>`);
+  source = patch(source, '<script src="/shared.js?v=20261119"></script>', `<script src="/ciclo.js?v=${version}"></script><script src="/shared.js?v=${version}"></script><script src="/comparativo.js?v=${version}"></script><script src="/ofensores.js?v=${version}"></script>`);
   source = patch(source, 'VER LANÇAMENTOS ↗</a>', 'VER LANÇAMENTOS ↗</a> <a href="#cycleCompare" class="btn">COMPARAR DIAS ÚTEIS</a>');
   const section = source.match(/<section\b[^>]*\bid="lancamentos"/)?.[0];
   if (!section) throw Error('Seção de lançamentos ausente');
@@ -129,7 +131,12 @@ function executive(source) {
 function refreshComparison() {
   renderReconComparison({ records: data, snapshot: liveSnapshot,
     date: compareDate || ReconCycle.defaultComparisonDate(data, liveSnapshot?.coveredThrough, today()), stores: STORES, regions: REGS });
+  $('copyOffendersMichel').disabled = !(liveSnapshot?.archive || Recon.archived());
 }
+$('copyOffendersMichel').addEventListener('click', () => copyText(buildReconOffendersMessage({
+  records: data, archive: liveSnapshot?.archive ?? Recon.archived(), coveredThrough: liveSnapshot?.coveredThrough,
+  day: prevDay(today()), stores: STORES, commercialRegions: GROUP
+})));
 for (const id of ['compareDay', 'compareCoord', 'archiveDay']) {
   $(id).addEventListener('change', () => {
     if (id === 'compareDay') compareDate = $(id).value;
@@ -233,4 +240,4 @@ await Promise.all(files.map(async file => {
   }
   await writeFile(join(output, file), source);
 }));
-await Promise.all(['ciclo.js', 'comparativo.js'].map(file => copyFile(join(here, file), join(output, file))));
+await Promise.all(['ciclo.js', 'comparativo.js', 'ofensores.js'].map(file => copyFile(join(here, file), join(output, file))));
