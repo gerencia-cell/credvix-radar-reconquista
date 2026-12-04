@@ -6,16 +6,16 @@ import { Script } from 'node:vm';
 const origin = 'https://credvix-reconquista-executivo-15anos-hrvqn4gys-comercial25.vercel.app/';
 const here = fileURLToPath(new URL('.', import.meta.url));
 const output = process.env.RECON_OUTPUT || join(here, 'public');
-const period = '03/12 a 31/12';
-const version = '20261204';
+const period = '03/12/2026 a 06/01/2027';
+const version = '20261204b';
 const files = ['index.html', 'original.html', 'diaria.html', 'gestao.html', 'shared.js', 'enhance.js', 'projection.js', 'diaria.css'];
-const table = (name, id) => `<div class="cv-table"><table><caption>${name}</caption><thead><tr><th scope="col">${name}</th><th scope="col">Dez.</th><th scope="col">Nov.</th><th scope="col">Variação</th><th scope="col">Resultado</th></tr></thead><tbody id="${id}"></tbody></table></div>`;
+const table = (name, id) => `<div class="cv-table"><table><caption>${name}</caption><thead><tr><th scope="col">${name}</th><th scope="col">Ciclo atual</th><th scope="col">Novembro</th><th scope="col">Variação</th><th scope="col">Resultado</th></tr></thead><tbody id="${id}"></tbody></table></div>`;
 const comparisonSection = `
 <section id="cycleCompare" class="report-section">
   <div class="section-head"><div><h2>COMPARATIVO POR <em>DIA ÚTIL</em></h2>
-  <p>Promessas de dezembro e novembro na mesma posição do ciclo. Sábados, domingos e feriados nacionais ficam fora do comparativo.</p></div></div>
+  <p>Promessas do ciclo atual e de novembro na mesma posição do ciclo. O primeiro dia útil compara 03/12/2026 com 05/11/2026. Sábados, domingos e feriados nacionais ficam fora.</p></div></div>
   <div class="cv-compare-body">
-    <label>Data de dezembro <input id="compareDay" type="date" min="2026-12-03" max="2026-12-31"></label>
+    <label>Data do ciclo atual <input id="compareDay" type="date" min="2026-12-03" max="2027-01-06"></label>
     <label>Coordenação das lojas <select id="compareCoord"><option value="">Todas</option><option>Marielen</option><option>Daielly</option><option>Maria Fernanda</option><option>Aline Campista</option></select></label>
     <p id="comparePeriod" aria-live="polite"></p>
     ${table('Coordenação', 'compareRegions')}
@@ -33,9 +33,10 @@ function patch(source, before, after) {
 }
 
 function changePeriod(source) {
-  return source.replaceAll('2026-11-05', '2026-12-03').replaceAll('2026-12-02', '2026-12-31')
-    .replaceAll('05/11/2026', '03/12/2026').replace(/05\/11 a 02\/12/gi, match => match.includes(' A ') ? period.toUpperCase() : period)
-    .replaceAll('até 02/12', 'até 31/12').replaceAll('2026-11-20', '2026-12-25').replaceAll('20/11', '25/12');
+  return source.replaceAll('2026-11-05', '2026-12-03').replaceAll('2026-12-02', '2027-01-06')
+    .replaceAll('05/11/2026', '03/12/2026').replace(/05\/11 a 02\/12(?:\/2026)?/gi, match => match.includes(' A ') ? period.toUpperCase() : period)
+    .replaceAll('até 02/12', 'até 06/01/2027').replaceAll('Dia 20/11 é feriado nacional e não conta como dia útil.', 'Natal e Ano Novo ficam fora dos dias úteis.')
+    .replaceAll('20/11 ficam', 'os feriados de 25/12 e 01/01 ficam').replaceAll('exclui 20/11', 'exclui Natal e Ano Novo');
 }
 
 function executive(source) {
@@ -59,7 +60,6 @@ function executive(source) {
   source = patch(source, 'VER LANÇAMENTOS ↗</a>', 'VER LANÇAMENTOS ↗</a> <a href="#cycleCompare" class="btn">COMPARAR DIAS ÚTEIS</a>');
   const section = source.match(/<section\b[^>]*\bid="lancamentos"/)?.[0];
   if (!section) throw Error('Seção de lançamentos ausente');
-  source = patch(source, section, comparisonSection + '\n' + section);
   source = patch(source, 'const GROUP_TARGET=GROUP.reduce((sum,r)=>sum+regionTarget(r),0);', 'const GROUP_TARGET=ReconCycle.december.goal;');
   source = patch(source, "if(day<'2026-11-05'||day>today())", "if(!ReconCycle.dayIn(day, ReconCycle.december)||day>today())");
   source = patch(source, "$('entryDate').value=today();$('entryDate').max=today();", "$('entryDate').value=projRef();$('entryDate').max=Recon.end<today()?Recon.end:today();");
@@ -68,7 +68,7 @@ function executive(source) {
   source = patch(source, "function render(){renderKPI();", `let compareDate = '';
 function refreshComparison() {
   renderReconComparison({ records: data, snapshot: liveSnapshot,
-    date: compareDate || currentDay(), stores: STORES, regions: REGS });
+    date: compareDate || ReconCycle.defaultComparisonDate(data, liveSnapshot?.coveredThrough, today()), stores: STORES, regions: REGS });
 }
 for (const id of ['compareDay', 'compareCoord', 'archiveDay']) {
   $(id).addEventListener('change', () => {
@@ -82,7 +82,7 @@ function render(){refreshComparison();document.documentElement.classList.remove(
   source = patch(source, "const LIVE_KEY='credvix_reconquista_official_snapshot_v1';", 'const LIVE_KEY=Recon.liveKey;');
   source = patch(source, "function composeRecords(base){", "function composeRecords(base){\n base=Object.fromEntries(Object.entries(base||{}).filter(([day])=>ReconCycle.dayIn(day,ReconCycle.december)));");
   source = patch(source, "if(liveSnapshot)el.textContent+=' · última promessa: '+(liveSnapshot.coveredThrough", "if(liveSnapshot?.liveWarning)el.textContent+=' · '+liveSnapshot.liveWarning;\n if(liveSnapshot)el.textContent+=' · última promessa: '+(liveSnapshot.coveredThrough");
-  return changePeriod(source);
+  return patch(changePeriod(source), section, comparisonSection + '\n' + section);
 }
 
 function shared(source) {
@@ -102,6 +102,8 @@ function shared(source) {
   }
   function compose(snapshot) {`);
   source = source.replace(/function days\(\) \{[\s\S]*?\n  \}/, 'function days() { return businessDays().filter(day => day >= today()).length; }');
+  source = patch(source, 'try { return validate(JSON.parse(localStorage.getItem(liveKey))); }',
+    "try { const saved = JSON.parse(localStorage.getItem(liveKey)); if (saved?.cycle?.start === start && saved.cycle.end === '2026-12-31') saved.cycle.end = end; return validate(saved); }");
   source = patch(source, 'return { start, end, today, validate, cached, compose,', 'return { start, end, today, validate, cached, archived, saveManual, compose,');
   return changePeriod(source);
 }
@@ -127,7 +129,7 @@ function project(source) {
 const changes = {
   'original.html': executive, 'diaria.html': child, 'gestao.html': child, 'shared.js': shared, 'enhance.js': enhance, 'projection.js': project,
   'index.html': source => patch(patch(source, '<script defer src="/enhance.js"></script>', `<script src="/ciclo.js?v=${version}"></script><script defer src="/enhance.js?v=${version}"></script>`),
-    'Painel Executivo · Gestão Preditiva · 15 anos', 'Dezembro/2026 · início 03/12/2026 · Gestão Preditiva')
+    'Painel Executivo · Gestão Preditiva · 15 anos', 'Dezembro/2026 · ' + period + ' · Gestão Preditiva')
 };
 
 async function readBase(file) {

@@ -7,11 +7,11 @@ window.renderReconComparison = function ({ records, snapshot, date, stores, regi
   const archive = snapshot?.archive ?? window.Recon.archived();
   const read = codes => comparison(records, archive, date, codes, snapshot?.coveredThrough);
   const all = read(stores.map(store => store.code));
-  const message = !all.ordinal ? 'Selecione um dia útil de dezembro.'
+  const message = !all.ordinal ? 'Selecione um dia útil do ciclo atual.'
     : !all.equivalent ? 'Novembro encerrou antes desse dia útil do ciclo.'
-    : all.current === null ? 'Aguardando dados de dezembro para a data selecionada.'
+    : all.current === null ? 'Aguardando dados do ciclo atual para a data selecionada.'
     : all.previous === null ? 'Aguardando o histórico de novembro para a data correspondente.'
-    : 'Variação em número de promessas registradas desde a data equivalente.';
+    : 'Variação no número de promessas registradas entre as duas datas.';
   root.querySelector('#comparePeriod').textContent = [
     all.ordinal && (all.ordinal + 'º dia útil'), format(date), all.equivalent && format(all.equivalent), message
   ].filter(Boolean).join(' · ');
