@@ -34,11 +34,10 @@ window.renderReconComparison = function ({ records, snapshot, date, stores, regi
     bar.setAttribute('aria-hidden', 'true');
     element('span', null, bar).style.width = ((value ?? 0) / ceiling * 100) + '%';
   }
-  const percentage = firstTotal.previous > 0 && firstTotal.delta !== null
-    ? ' (' + new Intl.NumberFormat('pt-BR', { style: 'percent', signDisplay: 'exceptZero', maximumFractionDigits: 1 }).format(firstTotal.delta / firstTotal.previous) + ')'
-    : '';
-  element('p', firstTotal.delta === null ? 'Aguardando registros para calcular a variação.'
-    : firstTotal.status + ' · ' + signed(firstTotal.delta) + ' promessas' + percentage);
+  const magnitude = Math.abs(firstTotal.delta);
+  const difference = magnitude === 0 ? 'Mesmo volume' :
+    magnitude + (magnitude === 1 ? ' promessa a ' : ' promessas a ') + (firstTotal.delta > 0 ? 'mais' : 'menos');
+  element('p', firstTotal.delta === null ? 'Aguardando registros para calcular a variação.' : difference);
   const summaries = element('div', null);
   summaries.className = 'cv-first-day-regions';
   for (const region of regions) {

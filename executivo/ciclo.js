@@ -2,7 +2,7 @@
   'use strict';
   const alineStores = ['Credvix Cariacica', 'Credvix Vila Velha'];
   const storeCounts = { Marielen: 11, Daielly: 11, 'Maria Fernanda': 10, 'Aline Campista': alineStores.length };
-  const targets = { minimum: 310, perStore: 10, marginPercent: 20, alineStores, storeCounts };
+  const targets = { minimum: 310, perStore: 10, marginPercent: 20, dailyBusinessDays: 19, alineStores, storeCounts };
   targets.promisesPerStore = targets.perStore * (100 + targets.marginPercent) / 100;
   const regionTarget = region => targets.promisesPerStore * (storeCounts[region] || 0);
   const december = { label: 'Dezembro/2026', start: '2026-12-03', end: '2027-01-06',

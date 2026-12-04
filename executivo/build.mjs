@@ -8,7 +8,7 @@ const origin = 'https://credvix-reconquista-executivo-15anos-hrvqn4gys-comercial
 const here = fileURLToPath(new URL('.', import.meta.url));
 const output = process.env.RECON_OUTPUT || join(here, 'public');
 const period = '03/12/2026 a 06/01/2027';
-const version = '20261204g';
+const version = '20261204h';
 const { targets, regionTarget, december } = campaign;
 const files = ['index.html', 'original.html', 'diaria.html', 'gestao.html', 'shared.js', 'enhance.js', 'projection.js', 'diaria.css'];
 const table = (name, id) => `<div class="cv-table"><table><caption>${name}</caption><thead><tr><th scope="col">${name}</th><th scope="col">Ciclo atual</th><th scope="col">Novembro</th><th scope="col">Variação</th><th scope="col">Resultado</th></tr></thead><tbody id="${id}"></tbody></table></div>`;
@@ -172,12 +172,18 @@ function render(){refreshComparison();document.documentElement.classList.remove(
   source = patch(source, "function composeRecords(base){", "function composeRecords(base){\n base=Object.fromEntries(Object.entries(base||{}).filter(([day])=>ReconCycle.dayIn(day,ReconCycle.december)));");
   source = patch(source, "if(liveSnapshot)el.textContent+=' · última promessa: '+(liveSnapshot.coveredThrough", "if(liveSnapshot?.liveWarning)el.textContent+=' · '+liveSnapshot.liveWarning;\n if(liveSnapshot)el.textContent+=' · última promessa: '+(liveSnapshot.coveredThrough");
   source = patch(source, "el.style.color=failed?'#b45309':'';", "if(liveSnapshot?.confirmedExtractDays?.length)el.textContent+=' · extrator validado: '+liveSnapshot.confirmedExtractDays.map(ReconCycle.format).join(', ');\n el.style.color=failed?'#b45309':'';");
+  source = patch(source, 'required=Math.max(0,Math.ceil((goal-ac)/Math.max(1,remaining)))',
+    'dailyDays=ReconCycle.targets.dailyBusinessDays,required=Math.max(0,Math.ceil((goal-ac)/dailyDays))');
+  source = patch(source, 'return{date,goal,ac,elapsed,remaining,prior', 'return{date,goal,ac,elapsed,remaining,dailyDays,prior');
+  source = patch(source, "' | Faltam '+st.remaining+' dias úteis'", "' | Base de '+st.dailyDays+' dias úteis'");
+  source = patch(source, "s.remaining+' dias úteis, incluindo a data de referência'", "s.dailyDays+' dias úteis como base de cálculo'");
+  source = patch(source, "'Para chegar a 100% no prazo, distribuir o saldo em '+s.remaining+' dias úteis.", "'A diária usa o saldo dividido por '+s.dailyDays+' dias úteis.");
   return patch(changePeriod(executiveGoals(source)), section, goalsDigital + '\n' + comparisonSection + '\n' + section);
 }
 
 function shared(source) {
   source = patch(source, "const start = '2026-11-05', end = '2026-12-02', liveKey = 'credvix_reconquista_official_snapshot_v1', manualKey = 'credvix_reconquista_provisional_v1';",
-    "const { december, november, businessDays, dayIn } = ReconCycle;\n  const { start, end } = december;\n  const priorKey = 'credvix_reconquista_official_snapshot_v1', liveKey = 'credvix_reconquista_official_snapshot_202612', manualKey = 'credvix_reconquista_provisional_v1';");
+    "const { december, november, targets, dayIn } = ReconCycle;\n  const { start, end } = december;\n  const priorKey = 'credvix_reconquista_official_snapshot_v1', liveKey = 'credvix_reconquista_official_snapshot_202612', manualKey = 'credvix_reconquista_provisional_v1';");
   source = patch(source, 'function compose(snapshot) {', `function archived() {
     try {
       const old = JSON.parse(localStorage.getItem(priorKey));
@@ -191,7 +197,7 @@ function shared(source) {
     localStorage.setItem(manualKey, JSON.stringify({ ...history, ...active }));
   }
   function compose(snapshot) {`);
-  source = source.replace(/function days\(\) \{[\s\S]*?\n  \}/, 'function days() { return businessDays().filter(day => day >= today()).length; }');
+  source = source.replace(/function days\(\) \{[\s\S]*?\n  \}/, 'function days() { return targets.dailyBusinessDays; }');
   source = patch(source, 'try { return validate(JSON.parse(localStorage.getItem(liveKey))); }',
     "try { const saved = JSON.parse(localStorage.getItem(liveKey)); if (saved?.cycle?.start === start && saved.cycle.end === '2026-12-31') saved.cycle.end = end; return validate(saved); }");
   source = patch(source, "const goal = s => { const code = s.code ?? s[0], region = s.region ?? s[2]; return code === '57330' || region === 'Aline Campista' ? 0 : 10; };",
@@ -219,6 +225,18 @@ function child(source) {
     .replaceAll('promessas para o marco mínimo', 'promessas para a meta operacional')
     .replaceAll('target=regions.reduce((n,r)=>n+r.target,0)', 'target=ReconCycle.december.goal')
     .replaceAll('target=group.reduce((a,r)=>a+r.target,0)', 'target=ReconCycle.december.goal');
+  source = source.replace('function getDays(){return ReconProjection.calendar(Recon.today()).remaining}', 'function getDays(){return Recon.days()}')
+    .replace("const days=()=>Math.max(1,Math.min(31,parseInt($('days').value,10)||8));", 'const days=()=>Recon.days();')
+    .replace("$('days').addEventListener('change',()=>{const d=days();$('days').value=d;localStorage.setItem('credvix_reconquista_dias_v1',d);render()});", '')
+    .replace('DIAS ÚTEIS RESTANTES</label>', 'BASE DA DIÁRIA (DIAS ÚTEIS)</label>')
+    .replace('DIAS DE ATUAÇÃO</label>', 'BASE DA DIÁRIA (DIAS ÚTEIS)</label>')
+    .replace('id="days" type="number" min="1" max="31" value="8"', 'id="days" type="number" value="19" readonly')
+    .replace('id="days" type="number" min="0" max="31" value="0"', 'id="days" type="number" value="19"')
+    .replace('<small id="daysHelp">até 02/12 · incluindo hoje</small>', '<small id="daysHelp">Base fixa da diária</small>')
+    .replaceAll('dias úteis para atuar, incluindo hoje', 'dias úteis na base da diária')
+    .replaceAll('dias úteis restantes, incluindo hoje · exclui 20/11', 'dias úteis na base da diária')
+    .replace("cal.remaining+' para atuar'", "cal.remaining+' restantes no calendário'")
+    .replaceAll("s.days+' dias para atuar", "s.days+' dias na base da diária");
   source = source.replace("return {rows,regions,total,commercial,digital,target,", `const alineTarget=ReconCycle.regionTarget('Aline Campista');
  const alineMissing=Math.max(0,alineTarget-digital);
  regions.push({name:'Aline Campista',promises:digital,target:alineTarget,missing:alineMissing,daily:null,projection:ReconProjection.project(digital,alineTarget,reference,dataThrough)});
@@ -236,7 +254,8 @@ function child(source) {
 
 function enhance(source) {
   source = patch(source, "const SHEET_KEY = 'credvix_reconquista_official_snapshot_v1';", "const SHEET_KEY = 'credvix_reconquista_official_snapshot_202612';");
-  source = source.replace(/const remainingWorkdays = \(\) => \{[\s\S]*?\n  \};/, 'const remainingWorkdays = () => ReconCycle.businessDays().filter(day => day >= today()).length;');
+  source = source.replace(/const remainingWorkdays = \(\) => \{[\s\S]*?\n  \};/, 'const remainingWorkdays = () => today() <= ReconCycle.december.end ? ReconCycle.targets.dailyBusinessDays : 0;');
+  source = patch(source, "' dias úteis restantes':'Ciclo encerrado'", "' dias úteis na base da diária':'Ciclo encerrado'");
   source = patch(source, 'allStores.length*10-total', 'ReconCycle.december.goal-total');
   source = patch(source, '56891 56892 51545', '56891 56892 57330 51545');
   source = patch(source, "if(!p||!p.records||typeof p.records!=='object'||!p.cycle||!Number.isSafeInteger(p.count))", "if(!p||!p.records||p.cycle?.start!==ReconCycle.december.start||p.cycle?.end!==ReconCycle.december.end||!Number.isSafeInteger(p.count))");
@@ -244,7 +263,8 @@ function enhance(source) {
 }
 
 function project(source) {
-  return source.replace(/const START=.*?;\n[\s\S]*?\n  function calendar/, 'const { december, businessDays } = root.ReconCycle;\n  const { start: START, end: END } = december;\n  function calendar');
+  source = source.replace(/const START=.*?;\n[\s\S]*?\n  function calendar/, 'const { december, businessDays, targets } = root.ReconCycle;\n  const { start: START, end: END } = december;\n  function calendar');
+  return patch(source, 'daily:c.remaining?Math.ceil(missing/c.remaining):null', 'daily:c.active?Math.ceil(missing/targets.dailyBusinessDays):null');
 }
 
 const changes = {
