@@ -8,8 +8,8 @@ const origin = 'https://credvix-reconquista-executivo-15anos-hrvqn4gys-comercial
 const here = fileURLToPath(new URL('.', import.meta.url));
 const output = process.env.RECON_OUTPUT || join(here, 'public');
 const period = '03/12/2026 a 06/01/2027';
-const version = '20261204i';
-const { targets, regionTarget, december } = campaign;
+const version = '20261204k';
+const { network, targets, regionTarget, december } = campaign;
 const files = ['index.html', 'original.html', 'diaria.html', 'gestao.html', 'shared.js', 'enhance.js', 'projection.js', 'diaria.css'];
 const table = (name, id) => `<div class="cv-table"><table><caption>${name}</caption><thead><tr><th scope="col">${name}</th><th scope="col">Ciclo atual</th><th scope="col">Novembro</th><th scope="col">Variação</th><th scope="col">Resultado</th></tr></thead><tbody id="${id}"></tbody></table></div>`;
 const comparisonSection = `
@@ -17,12 +17,19 @@ const comparisonSection = `
   <div class="section-head"><div><h2>COMPARATIVO POR <em>DIA ÚTIL</em></h2>
   <p>Promessas do ciclo atual e de novembro na mesma posição do ciclo. O primeiro dia útil compara 03/12/2026 com 05/11/2026. Sábados, domingos e feriados nacionais ficam fora.</p></div></div>
   <div class="cv-compare-body">
-    <div class="cv-share-actions"><button type="button" class="btn primary" id="copyOffendersMichel" disabled>Copiar ofensores para Michel</button></div>
+    <div class="cv-share-actions"><button type="button" class="btn primary" id="copyOffenders" disabled>Copiar ofensores para WhatsApp</button></div>
     <section class="cv-first-day" id="firstDayComparison" aria-label="Primeiro dia útil dos dois ciclos"></section>
     <label>Data do ciclo atual <input id="compareDay" type="date" min="2026-12-03" max="2027-01-06"></label>
     <label>Coordenação das lojas <select id="compareCoord"><option value="">Todas</option><option>Marielen</option><option>Daielly</option><option>Maria Fernanda</option><option>Aline Campista</option></select></label>
     <p id="comparePeriod" aria-live="polite"></p>
     ${table('Coordenação', 'compareRegions')}
+    <div id="compareResultFilters" class="cv-result-filters" role="group" aria-label="Filtrar lojas por resultado">
+      <button type="button" data-result="" aria-pressed="true" aria-controls="compareStores">Todas</button>
+      <button type="button" data-result="Queda" aria-pressed="false" aria-controls="compareStores">Queda</button>
+      <button type="button" data-result="Crescimento" aria-pressed="false" aria-controls="compareStores">Crescimento</button>
+      <button type="button" data-result="Estagnação" aria-pressed="false" aria-controls="compareStores">Estagnação</button>
+    </div>
+    <p id="compareStoreCount" role="status"></p>
     ${table('Loja', 'compareStores')}
     <details><summary>Histórico de novembro/2026</summary>
       <p id="archiveStatus"></p><label>Data do fechamento <select id="archiveDay"></select></label>
@@ -44,6 +51,7 @@ function changePeriod(source) {
 }
 
 const goalsDigital = `<aside class="cv-digital-targets" aria-label="Metas das lojas da Aline Campista"><h3>Aline Campista · 20 efetivações · ${regionTarget('Aline Campista')} promessas planejadas</h3><ul>${targets.alineStores.map(name => `<li><strong>${name}</strong> · ${targets.perStore} efetivações · ${targets.promisesPerStore} promessas</li>`).join('')}</ul><small>A produção recebida em Help Digital aparece consolidada para a coordenação.</small></aside>`;
+const networkPanel = `<aside class="cv-digital-targets" id="networkStores" aria-label="Lojas da rede"><h3>${network.total} lojas previstas na rede</h3><p>${network.storesWithTarget} lojas com meta em dezembro.</p><ul>${network.plannedStores.map(store => `<li><strong>${store.name}</strong> · inauguração prevista para ${campaign.format(store.opening)} · fora da meta de dezembro.</li>`).join('')}</ul></aside>`;
 
 function executiveGoals(source) {
   const notice = source.match(/<div class="notice">META:.*?<\/div>/)?.[0];
@@ -66,7 +74,7 @@ function executiveGoals(source) {
     .replaceAll('Digital sem meta definida', 'produção consolidada de 2 lojas · 12 promessas por loja')
     .replaceAll('Digital sem meta individual', 'Produção consolidada')
     .replaceAll('sem meta própria', 'com meta operacional de 24')
-    .replaceAll('31 LOJAS COM META · GLÓRIA ISENTA · DIGITAL', '34 LOJAS COM META · 2 EM HELP DIGITAL')
+    .replaceAll('31 LOJAS COM META · GLÓRIA ISENTA · DIGITAL', `${network.total} LOJAS PREVISTAS · ${network.storesWithTarget} COM META`)
     .replaceAll('31 LOJAS COM COBRANÇA · GLÓRIA ISENTA', '32 LOJAS COM PRODUÇÃO INDIVIDUAL')
     .replaceAll('Inclui Help Digital · meta de 310', 'Inclui Help Digital · plano de 408 promessas')
     .replaceAll('RUMO ÀS <em>310 RECONQUISTAS', 'RUMO ÀS <em>408 PROMESSAS')
@@ -125,6 +133,11 @@ function executive(source) {
     .cv-table thead{background:#fff5eb}
     .cv-table [data-change=up]{color:#24704f;font-weight:700}
     .cv-table [data-change=down]{color:#a03929;font-weight:700}
+    .cv-result-filters{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 0}
+    .cv-result-filters button{font:inherit;font-size:13px;font-weight:700;min-height:36px;padding:6px 13px;background:#fff;color:#333b43;border:1px solid #cdd1d5;border-radius:7px;cursor:pointer}
+    .cv-result-filters button[aria-pressed=true]{background:#fff1e4;border-color:#b95413;color:#833908}
+    .cv-result-filters button:focus-visible{outline:2px solid #b95413;outline-offset:2px}
+    #compareStoreCount{color:#535b65;margin:8px 0}
     .cv-first-day{border:1px solid #f0c7a3;border-left:5px solid #e97217;background:#fff8f1;padding:16px 18px;border-radius:10px;margin:0 0 18px}
     .cv-first-day h3{margin:0 0 8px;font-size:17px}
     .cv-first-day strong{font-size:21px;color:#7c370d}
@@ -153,12 +166,20 @@ function executive(source) {
 function refreshComparison() {
   renderReconComparison({ records: data, snapshot: liveSnapshot,
     date: compareDate || ReconCycle.defaultComparisonDate(data, liveSnapshot?.coveredThrough, today()), stores: STORES, regions: REGS });
-  $('copyOffendersMichel').disabled = !(liveSnapshot?.archive || Recon.archived());
+  $('copyOffenders').disabled = !(liveSnapshot?.archive || Recon.archived());
 }
-$('copyOffendersMichel').addEventListener('click', () => copyText(buildReconOffendersMessage({
+$('copyOffenders').addEventListener('click', () => copyText(buildReconOffendersMessage({
   records: data, archive: liveSnapshot?.archive ?? Recon.archived(), coveredThrough: liveSnapshot?.coveredThrough,
   day: prevDay(today()), stores: STORES, commercialRegions: GROUP
 })));
+$('compareResultFilters').addEventListener('click', event => {
+  const button = event.target.closest('button[data-result]');
+  if (!button) return;
+  for (const filter of $('compareResultFilters').querySelectorAll('button')) {
+    filter.setAttribute('aria-pressed', String(filter === button));
+  }
+  refreshComparison();
+});
 for (const id of ['compareDay', 'compareCoord', 'archiveDay']) {
   $(id).addEventListener('change', () => {
     if (id === 'compareDay') compareDate = $(id).value;
@@ -178,7 +199,7 @@ function render(){refreshComparison();document.documentElement.classList.remove(
   source = patch(source, "' | Faltam '+st.remaining+' dias úteis'", "' | Base de '+st.dailyDays+' dias úteis'");
   source = patch(source, "s.remaining+' dias úteis, incluindo a data de referência'", "s.dailyDays+' dias úteis como base de cálculo'");
   source = patch(source, "'Para chegar a 100% no prazo, distribuir o saldo em '+s.remaining+' dias úteis.", "'A diária usa o saldo dividido por '+s.dailyDays+' dias úteis.");
-  return patch(changePeriod(executiveGoals(source)), section, goalsDigital + '\n' + comparisonSection + '\n' + section);
+  return patch(changePeriod(executiveGoals(source)), section, networkPanel + '\n' + goalsDigital + '\n' + comparisonSection + '\n' + section);
 }
 
 function shared(source) {
@@ -246,7 +267,7 @@ function child(source) {
  group.push({name:'Aline Campista',rows:[],storeCount:ReconCycle.targets.alineStores.length,count:alineCount,target:alineTarget,missing:alineMissing,daily:Math.ceil(alineMissing/d),pct:Math.round(100*alineCount/alineTarget)});
  return {all,ranked,group`)
     .replace("g.rows.length+' LOJAS", "(g.storeCount??g.rows.length)+' LOJAS")
-    .replace('</main>', goalsDigital + '</main>');
+    .replace('</main>', networkPanel + goalsDigital + '</main>');
   return changePeriod(patch(source, '<script src="/shared.js?v=20261119"></script>',
     `<script src="/ciclo.js?v=${version}"></script><script src="/shared.js?v=${version}"></script>`))
     .replaceAll('/projection.js?v=20261119-projecao', '/projection.js?v=' + version);

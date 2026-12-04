@@ -2,6 +2,9 @@
   'use strict';
   const alineStores = ['Credvix Cariacica', 'Credvix Vila Velha'];
   const storeCounts = { Marielen: 11, Daielly: 11, 'Maria Fernanda': 10, 'Aline Campista': alineStores.length };
+  const storesWithTarget = Object.values(storeCounts).reduce((sum, count) => sum + count, 0);
+  const plannedStores = [{ name: 'Coronel Fabriciano', opening: '2026-12-07' }];
+  const network = { storesWithTarget, plannedStores, total: storesWithTarget + plannedStores.length };
   const targets = { minimum: 310, perStore: 10, marginPercent: 20, dailyBusinessDays: 19, alineStores, storeCounts };
   targets.promisesPerStore = targets.perStore * (100 + targets.marginPercent) / 100;
   const regionTarget = region => targets.promisesPerStore * (storeCounts[region] || 0);
@@ -36,7 +39,7 @@
     const status = delta === null ? 'Sem comparação' : delta > 0 ? 'Crescimento' : delta < 0 ? 'Queda' : 'Estagnação';
     return { current: known ? current : null, previous, delta, status, equivalent, ordinal: index + 1 };
   }
-  const api = { december, november, targets, regionTarget, dayIn, format, businessDays, defaultComparisonDate, comparison };
+  const api = { december, november, network, targets, regionTarget, dayIn, format, businessDays, defaultComparisonDate, comparison };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.ReconCycle = api;
 })(typeof window === 'undefined' ? this : window);

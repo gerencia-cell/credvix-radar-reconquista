@@ -56,9 +56,8 @@ window.renderReconComparison = function ({ records, snapshot, date, stores, regi
   root.querySelector('#comparePeriod').textContent = [
     all.ordinal && (all.ordinal + 'º dia útil'), format(date), all.equivalent && format(all.equivalent), message
   ].filter(Boolean).join(' · ');
-  function addRow(parent, label, codes) {
+  function addRow(parent, label, values) {
     const row = parent.insertRow();
-    const values = read(codes);
     const heading = document.createElement('th');
     heading.scope = 'row';
     heading.textContent = label;
@@ -75,12 +74,23 @@ window.renderReconComparison = function ({ records, snapshot, date, stores, regi
   const storeRows = root.querySelector('#compareStores');
   regionRows.replaceChildren();
   storeRows.replaceChildren();
-  addRow(regionRows, 'Grupo · todas as lojas', stores.map(store => store.code));
+  addRow(regionRows, 'Grupo · todas as lojas', all);
   for (const region of regions) {
-    addRow(regionRows, region, regionCodes(region));
+    addRow(regionRows, region, read(regionCodes(region)));
   }
+  const selectedResult = root.querySelector('#compareResultFilters [aria-pressed="true"]').dataset.result;
+  let shown = 0;
   for (const store of stores.filter(store => !selected || store.region === selected)) {
-    addRow(storeRows, store.code + ' · ' + store.name, [store.code]);
+    const result = read([store.code]);
+    if (selectedResult && result.status !== selectedResult) continue;
+    addRow(storeRows, store.code + ' · ' + store.name, result);
+    shown++;
+  }
+  root.querySelector('#compareStoreCount').textContent = shown === 1 ? '1 resultado exibido' : shown + ' resultados exibidos';
+  if (!shown) {
+    const empty = storeRows.insertRow().insertCell();
+    empty.colSpan = 5;
+    empty.textContent = 'Nenhuma loja corresponde aos filtros.';
   }
   const archiveField = root.querySelector('#archiveDay');
   const archiveStatus = root.querySelector('#archiveStatus');

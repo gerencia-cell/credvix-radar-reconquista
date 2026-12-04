@@ -5,7 +5,7 @@
   const shortDate = day => cycle.format(day).slice(0, 5);
 
   function build({ records, archive, coveredThrough, day, stores, commercialRegions }) {
-    const { december, dayIn, comparison, targets, regionTarget } = cycle;
+    const { december, dayIn, comparison, network, targets, regionTarget } = cycle;
     const monitored = stores.filter(store => commercialRegions.includes(store.region));
     const currentDates = Object.keys(records).filter(date => dayIn(date, december));
     const dayRows = dayIn(day, december) ? records[day] : undefined;
@@ -17,7 +17,7 @@
     const same = monthKnown && dayKnown && monthOffenders.length === dayOffenders.length &&
       monthOffenders.every((store, index) => store.code === dayOffenders[index].code);
     const first = comparison(records, archive, december.start, stores.map(store => store.code), coveredThrough);
-    const lines = ['Michel, segue o radar de Reconquista.'];
+    const lines = ['Segue o radar de Reconquista.'];
 
     if (first.current !== null && first.previous !== null) {
       const magnitude = Math.abs(first.delta);
@@ -28,7 +28,6 @@
     }
 
     const basedOn = Object.entries(targets.storeCounts);
-    const storesWithGoal = basedOn.reduce((total, [, count]) => total + count, 0);
     if (monthKnown) {
       const accumulated = selected => currentDates.reduce((total, date) =>
         total + selected.reduce((dayTotal, store) => dayTotal + (records[date][store.code] || 0), 0), 0);
@@ -40,8 +39,10 @@
         'Grupo — *' + number(daily(december.goal, accumulated(stores))) + ' promessas por dia*.',
         regionalDaily.join(' · ') + '.', 'As diárias das coordenações foram arredondadas para cima separadamente.');
     }
-    lines.push('', '*Lojas* — ' + storesWithGoal + ' com meta em dezembro. Com Coronel Fabriciano, são ' +
-      (storesWithGoal + 1) + ' lojas previstas na rede. A inauguração está prevista para 07/12 e a unidade fica fora da meta do mês.');
+    lines.push('', '*Lojas* — ' + network.total + ' previstas na rede, com ' + network.storesWithTarget + ' na meta de dezembro.');
+    for (const store of network.plannedStores) {
+      lines.push(store.name + ' — inauguração prevista para ' + shortDate(store.opening) + ', fora da meta de dezembro.');
+    }
 
     function list(heading, offenders, known) {
       lines.push('', '*' + heading + '*');
