@@ -2,12 +2,14 @@ import { mkdir, readFile, writeFile, copyFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { Script } from 'node:vm';
+import campaign from './ciclo.js';
 
 const origin = 'https://credvix-reconquista-executivo-15anos-hrvqn4gys-comercial25.vercel.app/';
 const here = fileURLToPath(new URL('.', import.meta.url));
 const output = process.env.RECON_OUTPUT || join(here, 'public');
 const period = '03/12/2026 a 06/01/2027';
-const version = '20261204e';
+const version = '20261204f';
+const { targets, regionTarget, december } = campaign;
 const files = ['index.html', 'original.html', 'diaria.html', 'gestao.html', 'shared.js', 'enhance.js', 'projection.js', 'diaria.css'];
 const table = (name, id) => `<div class="cv-table"><table><caption>${name}</caption><thead><tr><th scope="col">${name}</th><th scope="col">Ciclo atual</th><th scope="col">Novembro</th><th scope="col">Variação</th><th scope="col">Resultado</th></tr></thead><tbody id="${id}"></tbody></table></div>`;
 const comparisonSection = `
@@ -41,44 +43,64 @@ function changePeriod(source) {
     .replaceAll('20/11 ficam', 'os feriados de 25/12 e 01/01 ficam').replaceAll('exclui 20/11', 'exclui Natal e Ano Novo');
 }
 
-const goalsDigital = '<aside class="cv-digital-targets" aria-label="Metas das lojas da Aline Campista"><h3>Aline Campista · 20 reconquistas</h3><ul><li><strong>Credvix Cariacica:</strong> 10 reconquistas · referência de 15 promessas</li><li><strong>Credvix Vila Velha:</strong> 10 reconquistas · referência de 15 promessas</li></ul><small>A produção recebida em Help Digital aparece consolidada para a coordenação.</small></aside>';
+const goalsDigital = `<aside class="cv-digital-targets" aria-label="Metas das lojas da Aline Campista"><h3>Aline Campista · 20 efetivações · ${regionTarget('Aline Campista')} promessas planejadas</h3><ul>${targets.alineStores.map(name => `<li><strong>${name}</strong> · ${targets.perStore} efetivações · ${targets.promisesPerStore} promessas</li>`).join('')}</ul><small>A produção recebida em Help Digital aparece consolidada para a coordenação.</small></aside>`;
 
 function executiveGoals(source) {
   const notice = source.match(/<div class="notice">META:.*?<\/div>/)?.[0];
-  source = patch(source, notice, '<div class="notice">META GERAL: <strong>330 RECONQUISTAS</strong> · MARCO MÍNIMO: <strong>310</strong> · Marielen: <strong>100</strong> · Daielly: <strong>110</strong> · Maria Fernanda: <strong>100</strong> · Aline Campista: <strong>20</strong>. Cada loja com meta tem mínimo de <strong>10 reconquistas</strong> e referência de <strong>15 promessas</strong> para ter margem. Glória segue isenta. Fonte oficial: Gestão Preditiva · PROMESSAS DIÁRIAS. Atualização automática a cada 60 segundos.</div>');
-  const regionTarget = 'const regionTarget=region=>STORES.filter(s=>s.region===region).reduce((sum,s)=>sum+(storeGoal(s)||0),0);';
-  source = patch(source, regionTarget, "const regionTarget=region=>region==='Aline Campista'?ReconCycle.targets.aline:STORES.filter(s=>s.region===region).reduce((sum,s)=>sum+(storeGoal(s)||0),0);");
+  const targetsByRegion = Object.keys(targets.storeCounts).map(name => `${name} <strong>${regionTarget(name)}</strong>`).join(' · ');
+  source = patch(source, notice, `<div class="notice">META DA EMPRESA · <strong>${targets.minimum} RECONQUISTAS EFETIVADAS</strong><br>META OPERACIONAL · <strong>${december.goal} PROMESSAS</strong> (+${targets.marginPercent}% sobre a meta de cada coordenação) · ${targetsByRegion}. Cada loja tem meta de <strong>${targets.perStore} efetivações</strong> e referência de <strong>${targets.promisesPerStore} promessas</strong>. Fonte oficial: Gestão Preditiva · PROMESSAS DIÁRIAS. Atualização automática a cada 60 segundos.</div>`);
+  source = patch(source, 'const regionTarget=region=>STORES.filter(s=>s.region===region).reduce((sum,s)=>sum+(storeGoal(s)||0),0);', 'const regionTarget=ReconCycle.regionTarget;');
+  source = patch(source, "const exemptStore=code=>code==='57330';", "const exemptStore=code=>STORES.some(store=>store.code===code&&store.name==='Coronel Fabriciano');");
+  source = patch(source, 'return GROUP.includes(v.region)?10:null;', 'return GROUP.includes(v.region)?ReconCycle.targets.promisesPerStore:null;');
   source = source.replaceAll("isD?' <span>Digital</span>':' <span>/'+regionTarget(reg)+'</span>'", "' <span>/'+regionTarget(reg)+'</span>'")
     .replaceAll("isD?'Acompanhamento adicional':'Faltam '+nf(missing)+' promessas'", "'Faltam '+nf(missing)+' promessas'")
     .replaceAll("isD?(value>0?100:0):value/regionTarget(reg)*100", 'value/regionTarget(reg)*100')
     .replaceAll("isD?'Conta na meta geral':pct(value,regionTarget(reg))+' da meta'", "pct(value,regionTarget(reg))+' da meta'")
     .replaceAll("reg==='Aline Campista'?'Digital · acompanhamento':'Meta '", "'Meta '")
-    .replaceAll("region==='Aline Campista'?'Digital · sem meta própria':'Meta regional '+regionTarget(region)+' promessas'", "'Meta regional '+regionTarget(region)+' reconquistas'")
+    .replaceAll("region==='Aline Campista'?'Digital · sem meta própria':'Meta regional '+regionTarget(region)+' promessas'", "'Meta regional '+regionTarget(region)+' promessas'")
     .replaceAll('const goal=a.digital?null:regionTarget(a.r);', 'const goal=regionTarget(a.r);')
     .replaceAll("r.digital?' | Digital, conta na meta geral':'/'+regionTarget(r.r)+' | faltam '+nf(Math.max(0,regionTarget(r.r)-r.n))", "'/'+regionTarget(r.r)+' | faltam '+nf(Math.max(0,regionTarget(r.r)-r.n))")
     .replaceAll('Number(a.digital)-Number(b.digital)||', '')
-    .replaceAll('DIGITAL · SEM META PRÓPRIA', 'DIGITAL · 2 LOJAS × 10 RECONQUISTAS')
-    .replaceAll('DIGITAL SEM META PRÓPRIA', 'DIGITAL · META 20')
-    .replaceAll('Digital sem meta definida', '2 lojas · 10 reconquistas por loja · produção consolidada')
+    .replaceAll('DIGITAL · SEM META PRÓPRIA', 'DIGITAL · 2 LOJAS × 12 PROMESSAS')
+    .replaceAll('DIGITAL SEM META PRÓPRIA', 'DIGITAL · META 24 PROMESSAS')
+    .replaceAll('Digital sem meta definida', 'produção consolidada de 2 lojas · 12 promessas por loja')
     .replaceAll('Digital sem meta individual', 'Produção consolidada')
-    .replaceAll('sem meta própria', 'com meta regional de 20')
-    .replaceAll('31 LOJAS COM META · GLÓRIA ISENTA · DIGITAL', '33 LOJAS COM META · GLÓRIA ISENTA')
-    .replaceAll('Inclui Help Digital · meta de 310', 'Inclui Help Digital · meta geral de 330')
-    .replaceAll('RUMO ÀS <em>310 RECONQUISTAS', 'RUMO ÀS <em>330 RECONQUISTAS')
-    .replaceAll('Meta 310</p>', 'Meta 330</p>')
-    .replaceAll('>270 <span style="color:#fa8317">MARCO MÍNIMO</span> · 310 META GERAL', '>310 <span style="color:#fa8317">MARCO MÍNIMO</span> · 330 META GERAL')
-    .replaceAll('270 é o marco mínimo da campanha. A meta geral é de 310 reconquistas', '310 é o marco mínimo da campanha. A meta geral é de 330 reconquistas')
-    .replaceAll('MARCO MÍNIMO DE 270 PROJETADO. O objetivo final é de 310 reconquistas.', 'MARCO MÍNIMO DE 310 PROJETADO. O objetivo final é de 330 reconquistas.')
-    .replaceAll('Meta geral: 310 reconquistas.', 'Meta geral: 330 reconquistas.');
-  source = source.replaceAll('p>=270', 'p>=ReconCycle.targets.minimum')
-    .replaceAll('actual>=270', 'actual>=ReconCycle.targets.minimum')
-    .replaceAll("' / 270 promessas projetadas'", "' / '+ReconCycle.targets.minimum+' promessas projetadas'")
-    .replaceAll('(270-actual)', '(ReconCycle.targets.minimum-actual)')
-    .replaceAll('p/270*100', 'p/ReconCycle.targets.minimum*100')
-    .replaceAll('Math.max(0,270-p)', 'Math.max(0,ReconCycle.targets.minimum-p)')
-    .replaceAll("' promessas projetadas para 270.'", "' promessas projetadas para '+ReconCycle.targets.minimum+'.'")
+    .replaceAll('sem meta própria', 'com meta operacional de 24')
+    .replaceAll('31 LOJAS COM META · GLÓRIA ISENTA · DIGITAL', '34 LOJAS COM META · 2 EM HELP DIGITAL')
+    .replaceAll('31 LOJAS COM COBRANÇA · GLÓRIA ISENTA', '32 LOJAS COM PRODUÇÃO INDIVIDUAL')
+    .replaceAll('Inclui Help Digital · meta de 310', 'Inclui Help Digital · plano de 408 promessas')
+    .replaceAll('RUMO ÀS <em>310 RECONQUISTAS', 'RUMO ÀS <em>408 PROMESSAS')
+    .replaceAll('Meta 310</p>', 'Meta de 408 promessas</p>')
+    .replaceAll('>270 <span style="color:#fa8317">MARCO MÍNIMO</span> · 310 META GERAL', '>310 <span style="color:#fa8317">EFETIVAÇÕES · META DA EMPRESA</span> · 408 PROMESSAS')
+    .replaceAll('270 é o marco mínimo da campanha. A meta geral é de 310 reconquistas, com 10 por loja com cobrança.', 'O BMG apura a meta da empresa de 310 efetivações. O plano de 408 promessas aplica 20% sobre a meta-base de cada coordenação.')
+    .replaceAll('MARCO MÍNIMO DE 270 PROJETADO. O objetivo final é de 310 reconquistas.', 'A PROJEÇÃO ALCANÇOU A META OPERACIONAL DE 408 PROMESSAS.')
+    .replaceAll('Glória e Digital fora da classificação comercial.', 'O ranking por loja usa produção individual. Help Digital aparece consolidado.')
+    .replaceAll('Meta por loja com cobrança: 10 reconquistas · Glória isenta', 'Referência por loja · 12 promessas para 10 efetivações')
+    .replaceAll('Glória não participa da cobrança. Digital acompanha separadamente.', 'Help Digital é acompanhado em conjunto.')
+    .replaceAll('10 LOJAS COM COBRANÇA · 10 POR LOJA · GLÓRIA ISENTA', '11 LOJAS × 12 PROMESSAS')
+    .replaceAll('11 LOJAS COM COBRANÇA · 10 POR LOJA', '11 LOJAS × 12 PROMESSAS')
+    .replaceAll('10 LOJAS COM COBRANÇA · 10 POR LOJA', '10 LOJAS × 12 PROMESSAS')
+    .replaceAll('10 com cobrança · 10 por loja · Glória isenta', '12 promessas por loja')
+    .replaceAll('11 lojas · 10 por loja', '12 promessas por loja')
+    .replaceAll('10 lojas · meta 10', '12 promessas por loja')
+    .replaceAll("s.code==='57330'?'ISENTA':s.goal", 's.goal')
+    .replaceAll("Glória sem cobrança. Digital em acompanhamento separado. Valores do acumulado.", "Help Digital em acompanhamento consolidado. Valores do acumulado.")
+    .replaceAll("Glória isenta quando aplicável", "12 promessas por loja")
+    .replaceAll("GLÓRIA ISENTA · ", "");
+  source = source.replaceAll('p>=270', 'p>=GROUP_TARGET')
+    .replaceAll('actual>=270', 'actual>=GROUP_TARGET')
+    .replaceAll("' / 270 promessas projetadas'", "' / '+GROUP_TARGET+' promessas projetadas'")
+    .replaceAll("(actual>=GROUP_TARGET?'marco mínimo alcançado em promessas':'faltam '+(270-actual)+' para o marco mínimo')", "(actual>=GROUP_TARGET?'meta operacional alcançada':'faltam '+(GROUP_TARGET-actual)+' para a meta operacional')")
+    .replaceAll('p/270*100', 'p/GROUP_TARGET*100')
+    .replaceAll('Math.max(0,270-p)', 'Math.max(0,GROUP_TARGET-p)')
+    .replaceAll("' promessas projetadas para 270.'", "' promessas projetadas para '+GROUP_TARGET+'.'")
+    .replaceAll('Projeção atingiu o marco mínimo. Meta geral: 310 reconquistas.', 'Projeção atingiu a meta operacional de promessas.')
     .replaceAll("percent=isDigital?(v?100:0):v/target*100", "percent=v/target*100")
     .replaceAll("if(!isDigital)printLine(g,'/'+target,x+97,y+163,20,'#606168',900);\n  else printLine(g,'DIGITAL',x+96,y+161,18,'#606168',900);", "printLine(g,'/'+target,x+97,y+163,20,'#606168',900);")
+    .replaceAll("isDigital?'Acompanhamento adicional':'Faltam '+nf(miss)+' promessas'", "'Faltam '+nf(miss)+' promessas'")
+    .replaceAll("isDigital?'CONTA NA META GERAL':pct(v,target)+' DA META'", "pct(v,target)+' DA META'")
+    .replace(/let parts=\[\];\n  if\(region==='Marielen'\)[\s\S]*?else parts=\['ACOMPANHAMENTO DIGITAL','CONTA NA META GERAL'\];/,
+      "const parts=[ReconCycle.targets.storeCounts[region]+' LOJAS × '+ReconCycle.targets.promisesPerStore+' PROMESSAS','META OPERACIONAL '+target];")
     .replaceAll("progress=digital?(n?1:0):Math.min(1,n/regionTarget(reg))", "progress=Math.min(1,n/regionTarget(reg))")
     .replaceAll("(digital?' PROMESSAS':' / '+regionTarget(reg))", "(' / '+regionTarget(reg))")
     .replaceAll("digital?'ACOMPANHAMENTO DIGITAL · CONTA NA META GERAL':'FALTAM '+nf(remaining)+' PROMESSAS'", "'FALTAM '+nf(remaining)+' PROMESSAS'")
@@ -172,29 +194,37 @@ function shared(source) {
   source = source.replace(/function days\(\) \{[\s\S]*?\n  \}/, 'function days() { return businessDays().filter(day => day >= today()).length; }');
   source = patch(source, 'try { return validate(JSON.parse(localStorage.getItem(liveKey))); }',
     "try { const saved = JSON.parse(localStorage.getItem(liveKey)); if (saved?.cycle?.start === start && saved.cycle.end === '2026-12-31') saved.cycle.end = end; return validate(saved); }");
+  source = patch(source, "const goal = s => { const code = s.code ?? s[0], region = s.region ?? s[2]; return code === '57330' || region === 'Aline Campista' ? 0 : 10; };",
+    "const goal = s => { const name = s.name ?? s[1], region = s.region ?? s[2]; return region === 'Aline Campista' || name === 'Coronel Fabriciano' ? 0 : ReconCycle.targets.promisesPerStore; };");
+  source = source.replaceAll(' Glória fora da cobrança.', ' Help Digital consolidado.');
   source = patch(source, 'return { start, end, today, validate, cached, compose,', 'return { start, end, today, validate, cached, archived, saveManual, compose,');
   return changePeriod(source);
 }
 
 function child(source) {
-  source = source.replaceAll('270 é o marco mínimo', '310 é o marco mínimo')
-    .replaceAll('31 lojas × 10 · marco mínimo de 270', '33 lojas × 10 · marco mínimo de 310')
-    .replaceAll('Para atingir a meta de 310', 'Para atingir a meta geral de 330')
-    .replaceAll('Meta geral de 310', 'Meta geral de 330')
-    .replaceAll('id="target">310<', 'id="target">330<')
-    .replaceAll('totalizando <b>310</b>', 'totalizando <b>330</b>')
-    .replaceAll('O consolidado soma 310 e o marco mínimo é 270.', 'O consolidado soma 330 e o marco mínimo é 310. Aline Campista tem meta de 20. A referência é de 15 promessas para entregar 10 reconquistas por loja.')
-    .replaceAll('Help Digital soma na meta geral e segue sem cobrança própria.', 'Help Digital soma na meta geral e tem meta de 20 reconquistas em duas lojas.')
-    .replaceAll('s.total>=270', 's.total>=ReconCycle.targets.minimum')
-    .replaceAll('(270-s.total)', '(ReconCycle.targets.minimum-s.total)')
+  source = source.replaceAll('270 é o marco mínimo', '310 é o mínimo de efetivações da empresa')
+    .replaceAll('Meta de <b>10 reconquistas por loja com cobrança</b>, totalizando <b>310</b>', 'Referência de <b>12 promessas por loja para 10 efetivações</b>, totalizando <b>408 promessas</b>')
+    .replaceAll('A unidade Glória está <b>fora da cobrança</b> por estar sem equipe. ', '')
+    .replaceAll('31 lojas × 10 · marco mínimo de 270', '34 lojas × 12 promessas · empresa: 310 efetivações')
+    .replaceAll('Para atingir a meta de 310', 'Para atingir a meta operacional de 408')
+    .replaceAll('Meta geral de 310', 'Meta operacional de 408 promessas')
+    .replaceAll('id="target">310<', 'id="target">408<')
+    .replaceAll('Meta de 10 reconquistas por loja com cobrança. Marielen 100, Daielly 110 e Maria Fernanda 100. O consolidado soma 310 e o marco mínimo é 270. Glória isenta. Help Digital soma na meta geral e segue sem cobrança própria.', 'Meta-base de 10 efetivações por loja. Com a margem de 20%, as metas operacionais são Marielen 132, Daielly 132, Maria Fernanda 120 e Aline Campista 24. O consolidado soma 408 promessas. Help Digital aparece agrupado.')
+    .replaceAll('Glória fora da cobrança; ', '')
+    .replaceAll(' · Glória isenta', '')
+    .replaceAll('pela meta de 10 por loja', 'pela meta operacional de 12 promessas por loja')
+    .replaceAll('s.total>=270', 's.total>=ReconCycle.december.goal')
+    .replaceAll('Marco atingido em promessas', 'Meta operacional de promessas atingida')
+    .replaceAll('(270-s.total)', '(ReconCycle.december.goal-s.total)')
+    .replaceAll('promessas para o marco mínimo', 'promessas para a meta operacional')
     .replaceAll('target=regions.reduce((n,r)=>n+r.target,0)', 'target=ReconCycle.december.goal')
     .replaceAll('target=group.reduce((a,r)=>a+r.target,0)', 'target=ReconCycle.december.goal');
-  source = source.replace("return {rows,regions,total,commercial,digital,target,", `const alineTarget=ReconCycle.targets.aline;
+  source = source.replace("return {rows,regions,total,commercial,digital,target,", `const alineTarget=ReconCycle.regionTarget('Aline Campista');
  const alineMissing=Math.max(0,alineTarget-digital);
  regions.push({name:'Aline Campista',promises:digital,target:alineTarget,missing:alineMissing,daily:null,projection:ReconProjection.project(digital,alineTarget,reference,dataThrough)});
  return {rows,regions,total,commercial,digital,target,`)
     .replace("const target=ReconCycle.december.goal;return {all,ranked,group", `const target=ReconCycle.december.goal;
- const alineTarget=ReconCycle.targets.aline, alineCount=all.find(x=>x.code==='55634').count, alineMissing=Math.max(0,alineTarget-alineCount);
+ const alineTarget=ReconCycle.regionTarget('Aline Campista'), alineCount=all.find(x=>x.code==='55634').count, alineMissing=Math.max(0,alineTarget-alineCount);
  group.push({name:'Aline Campista',rows:[],storeCount:ReconCycle.targets.alineStores.length,count:alineCount,target:alineTarget,missing:alineMissing,daily:Math.ceil(alineMissing/d),pct:Math.round(100*alineCount/alineTarget)});
  return {all,ranked,group`)
     .replace("g.rows.length+' LOJAS", "(g.storeCount??g.rows.length)+' LOJAS")
@@ -208,6 +238,7 @@ function enhance(source) {
   source = patch(source, "const SHEET_KEY = 'credvix_reconquista_official_snapshot_v1';", "const SHEET_KEY = 'credvix_reconquista_official_snapshot_202612';");
   source = source.replace(/const remainingWorkdays = \(\) => \{[\s\S]*?\n  \};/, 'const remainingWorkdays = () => ReconCycle.businessDays().filter(day => day >= today()).length;');
   source = patch(source, 'allStores.length*10-total', 'ReconCycle.december.goal-total');
+  source = patch(source, '56891 56892 51545', '56891 56892 57330 51545');
   source = patch(source, "if(!p||!p.records||typeof p.records!=='object'||!p.cycle||!Number.isSafeInteger(p.count))", "if(!p||!p.records||p.cycle?.start!==ReconCycle.december.start||p.cycle?.end!==ReconCycle.december.end||!Number.isSafeInteger(p.count))");
   return source;
 }

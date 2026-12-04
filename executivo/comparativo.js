@@ -48,7 +48,7 @@ window.renderReconComparison = function ({ records, snapshot, date, stores, regi
     element('span', (result.previous ?? '—') + ' → ' + (result.current ?? '—') + ' · ' +
       (result.delta === null ? result.status : signed(result.delta) + ' · ' + result.status), card);
   }
-  element('p', 'Volume registrado em todas as lojas, incluindo Glória, que segue isenta da meta.');
+  element('p', 'Volume registrado em todas as lojas.');
   const message = !all.ordinal ? 'Selecione um dia útil do ciclo atual.'
     : !all.equivalent ? 'Novembro encerrou antes desse dia útil do ciclo.'
     : all.current === null ? 'Aguardando dados do ciclo atual para a data selecionada.'

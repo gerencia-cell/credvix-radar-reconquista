@@ -1,9 +1,12 @@
 (function (root) {
   'use strict';
-  const targets = { minimum: 310, commercial: 310, perStore: 10, promisesPerStore: 15,
-    alineStores: ['Credvix Cariacica', 'Credvix Vila Velha'] };
-  targets.aline = targets.alineStores.length * targets.perStore;
-  const december = { label: 'Dezembro/2026', start: '2026-12-03', end: '2027-01-06', goal: targets.commercial + targets.aline };
+  const alineStores = ['Credvix Cariacica', 'Credvix Vila Velha'];
+  const storeCounts = { Marielen: 11, Daielly: 11, 'Maria Fernanda': 10, 'Aline Campista': alineStores.length };
+  const targets = { minimum: 310, perStore: 10, marginPercent: 20, alineStores, storeCounts };
+  targets.promisesPerStore = targets.perStore * (100 + targets.marginPercent) / 100;
+  const regionTarget = region => targets.promisesPerStore * (storeCounts[region] || 0);
+  const december = { label: 'Dezembro/2026', start: '2026-12-03', end: '2027-01-06',
+    goal: Object.keys(storeCounts).reduce((sum, region) => sum + regionTarget(region), 0) };
   const november = { label: 'Novembro/2026', start: '2026-11-05', end: '2026-12-02' };
   const holidays = new Set(['2026-11-20', '2026-12-25', '2027-01-01']);
   const dayIn = (date, period) => date >= period.start && date <= period.end;
@@ -33,7 +36,7 @@
     const status = delta === null ? 'Sem comparação' : delta > 0 ? 'Crescimento' : delta < 0 ? 'Queda' : 'Estagnação';
     return { current: known ? current : null, previous, delta, status, equivalent, ordinal: index + 1 };
   }
-  const api = { december, november, targets, dayIn, format, businessDays, defaultComparisonDate, comparison };
+  const api = { december, november, targets, regionTarget, dayIn, format, businessDays, defaultComparisonDate, comparison };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.ReconCycle = api;
 })(typeof window === 'undefined' ? this : window);

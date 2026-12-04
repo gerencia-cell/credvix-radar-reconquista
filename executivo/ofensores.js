@@ -6,7 +6,7 @@
 
   function build({ records, archive, coveredThrough, day, stores, commercialRegions }) {
     const { december, dayIn, comparison } = cycle;
-    const monitored = stores.filter(store => commercialRegions.includes(store.region) && store.code !== '57330');
+    const monitored = stores.filter(store => commercialRegions.includes(store.region));
     const currentDates = Object.keys(records).filter(date => dayIn(date, december));
     const dayRows = dayIn(day, december) ? records[day] : undefined;
     const monthKnown = currentDates.length > 0 || Boolean(coveredThrough);
