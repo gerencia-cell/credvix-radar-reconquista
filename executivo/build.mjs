@@ -7,7 +7,7 @@ const origin = 'https://credvix-reconquista-executivo-15anos-hrvqn4gys-comercial
 const here = fileURLToPath(new URL('.', import.meta.url));
 const output = process.env.RECON_OUTPUT || join(here, 'public');
 const period = '03/12/2026 a 06/01/2027';
-const version = '20261204c';
+const version = '20261204d';
 const files = ['index.html', 'original.html', 'diaria.html', 'gestao.html', 'shared.js', 'enhance.js', 'projection.js', 'diaria.css'];
 const table = (name, id) => `<div class="cv-table"><table><caption>${name}</caption><thead><tr><th scope="col">${name}</th><th scope="col">Ciclo atual</th><th scope="col">Novembro</th><th scope="col">Variação</th><th scope="col">Resultado</th></tr></thead><tbody id="${id}"></tbody></table></div>`;
 const comparisonSection = `
@@ -40,6 +40,52 @@ function changePeriod(source) {
     .replaceAll('20/11 ficam', 'os feriados de 25/12 e 01/01 ficam').replaceAll('exclui 20/11', 'exclui Natal e Ano Novo');
 }
 
+const goalsDigital = '<aside class="cv-digital-targets" aria-label="Metas das lojas da Aline Campista"><h3>Aline Campista · 20 reconquistas</h3><ul><li><strong>Credvix Cariacica:</strong> 10 reconquistas · referência de 15 promessas</li><li><strong>Credvix Vila Velha:</strong> 10 reconquistas · referência de 15 promessas</li></ul><small>A produção recebida em Help Digital aparece consolidada para a coordenação.</small></aside>';
+
+function executiveGoals(source) {
+  const notice = source.match(/<div class="notice">META:.*?<\/div>/)?.[0];
+  source = patch(source, notice, '<div class="notice">META GERAL: <strong>330 RECONQUISTAS</strong> · MARCO MÍNIMO: <strong>310</strong> · Marielen: <strong>100</strong> · Daielly: <strong>110</strong> · Maria Fernanda: <strong>100</strong> · Aline Campista: <strong>20</strong>. Cada loja com meta tem mínimo de <strong>10 reconquistas</strong> e referência de <strong>15 promessas</strong> para ter margem. Glória segue isenta. Fonte oficial: Gestão Preditiva · PROMESSAS DIÁRIAS. Atualização automática a cada 60 segundos.</div>');
+  const regionTarget = 'const regionTarget=region=>STORES.filter(s=>s.region===region).reduce((sum,s)=>sum+(storeGoal(s)||0),0);';
+  source = patch(source, regionTarget, "const regionTarget=region=>region==='Aline Campista'?ReconCycle.targets.aline:STORES.filter(s=>s.region===region).reduce((sum,s)=>sum+(storeGoal(s)||0),0);");
+  source = source.replaceAll("isD?' <span>Digital</span>':' <span>/'+regionTarget(reg)+'</span>'", "' <span>/'+regionTarget(reg)+'</span>'")
+    .replaceAll("isD?'Acompanhamento adicional':'Faltam '+nf(missing)+' promessas'", "'Faltam '+nf(missing)+' promessas'")
+    .replaceAll("isD?(value>0?100:0):value/regionTarget(reg)*100", 'value/regionTarget(reg)*100')
+    .replaceAll("isD?'Conta na meta geral':pct(value,regionTarget(reg))+' da meta'", "pct(value,regionTarget(reg))+' da meta'")
+    .replaceAll("reg==='Aline Campista'?'Digital · acompanhamento':'Meta '", "'Meta '")
+    .replaceAll("region==='Aline Campista'?'Digital · sem meta própria':'Meta regional '+regionTarget(region)+' promessas'", "'Meta regional '+regionTarget(region)+' reconquistas'")
+    .replaceAll('const goal=a.digital?null:regionTarget(a.r);', 'const goal=regionTarget(a.r);')
+    .replaceAll("r.digital?' | Digital, conta na meta geral':'/'+regionTarget(r.r)+' | faltam '+nf(Math.max(0,regionTarget(r.r)-r.n))", "'/'+regionTarget(r.r)+' | faltam '+nf(Math.max(0,regionTarget(r.r)-r.n))")
+    .replaceAll('Number(a.digital)-Number(b.digital)||', '')
+    .replaceAll('DIGITAL · SEM META PRÓPRIA', 'DIGITAL · 2 LOJAS × 10 RECONQUISTAS')
+    .replaceAll('DIGITAL SEM META PRÓPRIA', 'DIGITAL · META 20')
+    .replaceAll('Digital sem meta definida', '2 lojas · 10 reconquistas por loja · produção consolidada')
+    .replaceAll('Digital sem meta individual', 'Produção consolidada')
+    .replaceAll('sem meta própria', 'com meta regional de 20')
+    .replaceAll('31 LOJAS COM META · GLÓRIA ISENTA · DIGITAL', '33 LOJAS COM META · GLÓRIA ISENTA')
+    .replaceAll('Inclui Help Digital · meta de 310', 'Inclui Help Digital · meta geral de 330')
+    .replaceAll('RUMO ÀS <em>310 RECONQUISTAS', 'RUMO ÀS <em>330 RECONQUISTAS')
+    .replaceAll('Meta 310</p>', 'Meta 330</p>')
+    .replaceAll('>270 <span style="color:#fa8317">MARCO MÍNIMO</span> · 310 META GERAL', '>310 <span style="color:#fa8317">MARCO MÍNIMO</span> · 330 META GERAL')
+    .replaceAll('270 é o marco mínimo da campanha. A meta geral é de 310 reconquistas', '310 é o marco mínimo da campanha. A meta geral é de 330 reconquistas')
+    .replaceAll('MARCO MÍNIMO DE 270 PROJETADO. O objetivo final é de 310 reconquistas.', 'MARCO MÍNIMO DE 310 PROJETADO. O objetivo final é de 330 reconquistas.')
+    .replaceAll('Meta geral: 310 reconquistas.', 'Meta geral: 330 reconquistas.');
+  source = source.replaceAll('p>=270', 'p>=ReconCycle.targets.minimum')
+    .replaceAll('actual>=270', 'actual>=ReconCycle.targets.minimum')
+    .replaceAll("' / 270 promessas projetadas'", "' / '+ReconCycle.targets.minimum+' promessas projetadas'")
+    .replaceAll('(270-actual)', '(ReconCycle.targets.minimum-actual)')
+    .replaceAll('p/270*100', 'p/ReconCycle.targets.minimum*100')
+    .replaceAll('Math.max(0,270-p)', 'Math.max(0,ReconCycle.targets.minimum-p)')
+    .replaceAll("' promessas projetadas para 270.'", "' promessas projetadas para '+ReconCycle.targets.minimum+'.'")
+    .replaceAll("percent=isDigital?(v?100:0):v/target*100", "percent=v/target*100")
+    .replaceAll("if(!isDigital)printLine(g,'/'+target,x+97,y+163,20,'#606168',900);\n  else printLine(g,'DIGITAL',x+96,y+161,18,'#606168',900);", "printLine(g,'/'+target,x+97,y+163,20,'#606168',900);")
+    .replaceAll("progress=digital?(n?1:0):Math.min(1,n/regionTarget(reg))", "progress=Math.min(1,n/regionTarget(reg))")
+    .replaceAll("(digital?' PROMESSAS':' / '+regionTarget(reg))", "(' / '+regionTarget(reg))")
+    .replaceAll("digital?'ACOMPANHAMENTO DIGITAL · CONTA NA META GERAL':'FALTAM '+nf(remaining)+' PROMESSAS'", "'FALTAM '+nf(remaining)+' PROMESSAS'")
+    .replaceAll("digital?'DIGITAL':pct(n,regionTarget(reg))+' DA META'", "pct(n,regionTarget(reg))+' DA META'")
+    .replaceAll("projRegionRows').innerHTML=GROUP.map", "projRegionRows').innerHTML=REGS.map");
+  return source;
+}
+
 function executive(source) {
   // Replace the stale initial markup with an initially hidden dashboard until its first render.
   source = patch(source, '<style>', `<style>
@@ -66,6 +112,9 @@ function executive(source) {
     .cv-first-day-regions{display:grid;grid-template-columns:repeat(auto-fit,minmax(137px,1fr));gap:8px;margin-top:12px}
     .cv-first-day-regions div{background:#fff;border:1px solid #efddcb;border-radius:6px;padding:8px;font-size:12px}
     .cv-first-day-regions b{display:block;margin-bottom:4px}
+    .cv-digital-targets{margin:16px 0;padding:14px;background:#fff8f1;border-left:4px solid #e97217;border-radius:7px}
+    .cv-digital-targets h3{margin:0 0 7px}
+    .cv-digital-targets ul{padding-left:20px;margin:0 0 7px}
     </style><script>document.documentElement.classList.add('cv-cycle-loading');setTimeout(()=>document.documentElement.classList.remove('cv-cycle-loading'),4000)</script><style>`);
   source = patch(source, '<script src="/shared.js?v=20261119"></script>', `<script src="/ciclo.js?v=${version}"></script><script src="/shared.js?v=${version}"></script><script src="/comparativo.js?v=${version}"></script>`);
   source = patch(source, 'VER LANÇAMENTOS ↗</a>', 'VER LANÇAMENTOS ↗</a> <a href="#cycleCompare" class="btn">COMPARAR DIAS ÚTEIS</a>');
@@ -94,7 +143,7 @@ function render(){refreshComparison();document.documentElement.classList.remove(
   source = patch(source, "function composeRecords(base){", "function composeRecords(base){\n base=Object.fromEntries(Object.entries(base||{}).filter(([day])=>ReconCycle.dayIn(day,ReconCycle.december)));");
   source = patch(source, "if(liveSnapshot)el.textContent+=' · última promessa: '+(liveSnapshot.coveredThrough", "if(liveSnapshot?.liveWarning)el.textContent+=' · '+liveSnapshot.liveWarning;\n if(liveSnapshot)el.textContent+=' · última promessa: '+(liveSnapshot.coveredThrough");
   source = patch(source, "el.style.color=failed?'#b45309':'';", "if(liveSnapshot?.confirmedExtractDays?.length)el.textContent+=' · extrator validado: '+liveSnapshot.confirmedExtractDays.map(ReconCycle.format).join(', ');\n el.style.color=failed?'#b45309':'';");
-  return patch(changePeriod(source), section, comparisonSection + '\n' + section);
+  return patch(changePeriod(executiveGoals(source)), section, goalsDigital + '\n' + comparisonSection + '\n' + section);
 }
 
 function shared(source) {
@@ -121,6 +170,28 @@ function shared(source) {
 }
 
 function child(source) {
+  source = source.replaceAll('270 é o marco mínimo', '310 é o marco mínimo')
+    .replaceAll('31 lojas × 10 · marco mínimo de 270', '33 lojas × 10 · marco mínimo de 310')
+    .replaceAll('Para atingir a meta de 310', 'Para atingir a meta geral de 330')
+    .replaceAll('Meta geral de 310', 'Meta geral de 330')
+    .replaceAll('id="target">310<', 'id="target">330<')
+    .replaceAll('totalizando <b>310</b>', 'totalizando <b>330</b>')
+    .replaceAll('O consolidado soma 310 e o marco mínimo é 270.', 'O consolidado soma 330 e o marco mínimo é 310. Aline Campista tem meta de 20. A referência é de 15 promessas para entregar 10 reconquistas por loja.')
+    .replaceAll('Help Digital soma na meta geral e segue sem cobrança própria.', 'Help Digital soma na meta geral e tem meta de 20 reconquistas em duas lojas.')
+    .replaceAll('s.total>=270', 's.total>=ReconCycle.targets.minimum')
+    .replaceAll('(270-s.total)', '(ReconCycle.targets.minimum-s.total)')
+    .replaceAll('target=regions.reduce((n,r)=>n+r.target,0)', 'target=ReconCycle.december.goal')
+    .replaceAll('target=group.reduce((a,r)=>a+r.target,0)', 'target=ReconCycle.december.goal');
+  source = source.replace("return {rows,regions,total,commercial,digital,target,", `const alineTarget=ReconCycle.targets.aline;
+ const alineMissing=Math.max(0,alineTarget-digital);
+ regions.push({name:'Aline Campista',promises:digital,target:alineTarget,missing:alineMissing,daily:null,projection:ReconProjection.project(digital,alineTarget,reference,dataThrough)});
+ return {rows,regions,total,commercial,digital,target,`)
+    .replace("const target=ReconCycle.december.goal;return {all,ranked,group", `const target=ReconCycle.december.goal;
+ const alineTarget=ReconCycle.targets.aline, alineCount=all.find(x=>x.code==='55634').count, alineMissing=Math.max(0,alineTarget-alineCount);
+ group.push({name:'Aline Campista',rows:[],storeCount:ReconCycle.targets.alineStores.length,count:alineCount,target:alineTarget,missing:alineMissing,daily:Math.ceil(alineMissing/d),pct:Math.round(100*alineCount/alineTarget)});
+ return {all,ranked,group`)
+    .replace("g.rows.length+' LOJAS", "(g.storeCount??g.rows.length)+' LOJAS")
+    .replace('</main>', goalsDigital + '</main>');
   return changePeriod(patch(source, '<script src="/shared.js?v=20261119"></script>',
     `<script src="/ciclo.js?v=${version}"></script><script src="/shared.js?v=${version}"></script>`))
     .replaceAll('/projection.js?v=20261119-projecao', '/projection.js?v=' + version);
@@ -140,8 +211,9 @@ function project(source) {
 
 const changes = {
   'original.html': executive, 'diaria.html': child, 'gestao.html': child, 'shared.js': shared, 'enhance.js': enhance, 'projection.js': project,
-  'index.html': source => patch(patch(source, '<script defer src="/enhance.js"></script>', `<script src="/ciclo.js?v=${version}"></script><script defer src="/enhance.js?v=${version}"></script>`),
-    'Painel Executivo · Gestão Preditiva · 15 anos', 'Dezembro/2026 · ' + period + ' · Gestão Preditiva')
+  'index.html': source => patch(patch(patch(source, '<script defer src="/enhance.js"></script>', `<script src="/ciclo.js?v=${version}"></script><script defer src="/enhance.js?v=${version}"></script>`),
+    'Painel Executivo · Gestão Preditiva · 15 anos', 'Dezembro/2026 · ' + period + ' · Gestão Preditiva'),
+    '<option value="Maria Fernanda">Maria Fernanda</option></select>', '<option value="Maria Fernanda">Maria Fernanda</option><option value="Aline Campista">Aline Campista</option></select>')
 };
 
 async function readBase(file) {
